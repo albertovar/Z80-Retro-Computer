@@ -5,7 +5,7 @@
 Zilog Z80A homebrew computer.
 
 ## Architecture
-- CPU: SGS/ST Z8400AB1 Z80A, 4/8MHz.
+- CPU: SGS/ST Z8400AB1 Z80A. The current board runs at 8 MHz.
 - ROM: 28C256, 32 KiB;
 - RAM: 24512AK, 64 KiB.
 - Standard mode: ROM at 0000h–7FFFh; SRAM at 8000h–FFFFh.
@@ -22,7 +22,7 @@ The Z80 has a 64 KiB address space. The board supports two memory configurations
 | `0000h–7FFFh` | 32 KiB | AT28C256 EEPROM | ROM at the bottom of memory; execution after reset starts here. |
 | `8000h–FFFFh` | 32 KiB | SRAM | RAM in the upper half; first RAM address is `8000h`. |
 
-The monitor reserves `F000h–FFFFh` for its buffer, variables and stack. This is a firmware convention, not a hardware reservation.
+During standard-mode startup, the firmware uses the SRAM `8000h–FFFFh` alias. The RAM-resident monitor does not use this as its user-memory layout.
 
 #### RAM_ONLY mode (ROM disabled)
 
@@ -30,7 +30,7 @@ The monitor reserves `F000h–FFFFh` for its buffer, variables and stack. This i
 |---|---:|---|---|
 | `0000h–FFFFh` | 64 KiB | SRAM | SRAM occupies the entire address space; ROM is not visible. |
 
-A proposed RAM_ONLY software layout is monitor at `0000h–0FFFh` and user RAM at `1000h–FFFFh`. **This layout and the ROM-to-RAM transition are not implemented or validated yet.**
+The RAM_ONLY firmware layout reserves `0000h–0FFFh` for the monitor, command buffer, variables and stack, and exposes `1000h–FFFFh` as user RAM. The ROM-to-RAM transition, post-transition RAM test, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). Command boundary cases remain pending validation.
 
 | Feature | Standard mode | RAMONLY mode |
 |---|---|---|
@@ -52,14 +52,14 @@ A proposed RAM_ONLY software layout is monitor at `0000h–0FFFh` and user RAM a
 
 ### Peripherals
 - UART: 1.8432 MHz clock, 115200 baud, 8N1, divisor 1.
-- PPI: 3 port, 8 bits, I/O general purpose.
+- PPI: 82C55A with three 8-bit general-purpose ports. Mode 0 input and output tests passed on hardware (2026-12-06). The main monitor configures all 24 lines as inputs at startup, disabling their output drivers while the input bus holders remain active.
 - LCD display.
 - 8 bit Switches for general purpose.
 - 8 bit LEDs for general purpose.
 
 ### Boot and monitor
 
-The planned ROM startup performs LCD/banner display, UART initialization, CRC verification and monitor copying. Proposed RAMONLY layout: monitor at 0000h–0FFFh and user RAM at 1000h–FFFFh. **Not implemented or validated yet.** SRAM A15 gating, the copy algorithm and the ROM-disable trampoline require schematic and ASM review.
+The current ROM startup configures PPI inputs and performs LCD/banner display, UART initialization, CRC verification, a lower-SRAM test and selected resident-monitor copying. It then disables ROM through the control latch and continues at the same copied low-SRAM address. The RAM-only monitor tests `1000h–FFFFh` before presenting its prompt. The RAM-only transition is **CONFIRMED** on hardware (2026-11-15): the board reported `ROM OK CRC:E711`, `RAM OK`, `RAM-only OK`, and `Z80>`.
 
 After initialization, the monitor reports the ROM CRC and RAM test result on the serial console, then displays the command prompt:
 
@@ -109,10 +109,10 @@ Replace `/dev/ttyUSB0` with the serial device assigned to the board if it differ
 Example:
 
 ```sh
-python3 firmware/utils/sendbin.py /dev/ttyUSB0 8000 SWITCHES_monitor.bin
+python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin
 ```
 
-In **standard memory mode**, SRAM starts at `8000h`. The current utility accepts load addresses from `8000h` through `EFFFh` and prevents transfers from entering the monitor's reserved `F000h–FFFFh` area. RAM_ONLY loading is not currently supported by this utility.
+After the confirmed RAM-only transition, the utility accepts load addresses from `1000h` through `FFFFh` and prevents transfers from crossing `FFFFh`, preserving the resident monitor area below `1000h`. The basic `loadbin` protocol is confirmed; boundary cases remain pending validation.
 
 Requirements: `z80asm`, Python 3, `pyserial` and `minipro` (with a T48 programmer for EEPROM programming).
 

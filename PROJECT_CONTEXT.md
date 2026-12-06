@@ -13,7 +13,7 @@
 Z80A computer; 2-layer KiCad 10 PCB fabricated/populated. Freerouting 2.2.4 fixed SES issue from 2.2.3. DRC before fabrication: zero violations/unconnected. Focus on tests and firmware.
 
 ## CPU
-SGS/ST Z8400AB1 Z80A DIP40.
+SGS/ST Z8400AB1 Z80A DIP40. The current board runs at 8 MHz.
 - RESET pin26 active-low; BUSREQ25 active-low; WAIT24 active-low; BUSACK23; WR22; RD21; IORQ20; MREQ19; HALT18 active-low; INT16 active-low; NMI17 edge; CLK6; +5 pin11; GND29.
 - A0–A10 pins30–40; A11 pin1, A12 pin2, A13 pin3, A14 pin4, A15 pin5. RESET is pin26; pin35 is A5.
 - BUSREQ/WAIT/INT/NMI held inactive HIGH with 10k pullups.
@@ -28,8 +28,9 @@ Reset, ROM fetch, execution, HALT, ROM/RAM select, ROM reads confirmed. 74HC138 
 - Standard mode: ROM 0000h–7FFFh; SRAM 8000h–FFFFh.
 - RAMONLY: SRAM 0000h–FFFFh.
 - 7FFFh is ROM in standard mode; set SP in RAM (e.g. FFFFh) before CALL/RET.
-- Old monitor uses F000h–FFFFh for buffer/vars/stack, software reservation only.
-- Proposed new RAMONLY software map: monitor 0000h–0FFFh (4KiB), user 1000h–FFFFh (60KiB). Not implemented. Verify resident size includes routines, vars, buffer and stack. User reports current code ~1691 bytes excluding ROM fill/CRC; not final resident size.
+- The old monitor used F000h–FFFFh for buffer/vars/stack, a software reservation only.
+- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAMONLY map with the monitor, variables, command buffer and private stack in 0000h–0FFFh, and user RAM in 1000h–FFFFh. The copied resident image ends below 0800h; the command buffer begins at 0800h and the stack begins at 0FFFh. The board reached `RAM-only OK` and `Z80>`; `help`, `dump`, `load`, `loadbin`, and `go` are confirmed in their basic paths, while boundaries remain PENDING.
+- **CONFIRMED fixed-address resident copy:** 012Fh–047Ch (monitor code), 04CBh–04FBh (UART/hex routines), and 0595h–0787h (resident text including `CRLF_TEXT`) are copied through their 8000h aliases. These ranges retain their low addresses after the switch. The zero-filled 0000h–012Eh interval is intentional ROM-only startup space.
 
 ## Memory decoder (confirmed)
 Inputs A15, effective ROMENABLE, MREQ. ROM_CS/RAM_CS active-low.
@@ -49,7 +50,7 @@ Decoder considered correct. Don't conflate SRAM A15 address with RAM_CS decoder.
 00–07 UART Y0; 08–0F 82C55 Y1; 10–17 control latch Y2; 18–1F LCD Y3; 20–27 LEDs Y4; 28–2F switches Y5; 30–37 expansion A Y6; 38–3F expansion B Y7. 74HC138 two active-low enables, one active-high; IORQ active-low.
 
 ## UART WD8250
-Clock 1.8432MHz; 115200 8N1, divisor 1; LSR offset5, DR bit0, THRE bit5. BAUDOUT pin15→RCLK pin9. MR pin35 active-high→RESET. D0–D7 bus; A0–A2 Z80 A0–A2. /DISTR21 related to /RD; /DOSTR18 related to /WR; ADS25 stable. UART RX/TX validated. Terminal: screen /dev/ttyUSB0 115200; exit Ctrl+A K Y. Proposed RAM monitor reuses configuration without reinit.
+Clock 1.8432MHz; 115200 8N1, divisor 1; LSR offset5, DR bit0, THRE bit5. BAUDOUT pin15→RCLK pin9. MR pin35 active-high→RESET. D0–D7 bus; A0–A2 Z80 A0–A2. /DISTR21 related to /RD; /DOSTR18 related to /WR; ADS25 stable. UART RX/TX validated. The RAM-resident monitor reuses this configuration without reinitializing the UART.
 
 ## LCD
 Independent of 82C55. D0–D7 Z80 bus; RS directly Q1 pin5; E from Y3 through inverter; R/W GND; range 18h–1Fh; RS0 commands/RS1 data. LCD startup/banner ROM-only in proposed split. Historical init/test is in architecture/lcd.md.
@@ -58,7 +59,7 @@ Independent of 82C55. D0–D7 Z80 bus; RS directly Q1 pin5; E from Y3 through in
 Switches via 74HC244 at 28h–2Fh/Y5. /OE = SWITCH_CS OR RD via 74HC32; enabled when both active-low signals are low. RD was once floating and corrected. Validated test: IN A,(28h); OUT (20h),A; HALT. LEDs port20h–27h via 74HC273. Both validated.
 
 ## PPI
-82C55 range 08h–0Fh; reset active-high. Do not invent port usage.
+82C55 range 08h–0Fh; reset active-high. **CONFIRMED (2026-12-06):** The static Mode 0 test lit all 24 LEDs with FFh on ports A, B and C. The LEDs went out during reset and lit again after startup. The bidirectional single-output sweep also passed. The Mode 0 input monitor displayed live A, B and C readings in hexadecimal. The main monitor ROM writes 9Bh to 0Bh at startup to disable the PPI output drivers while keeping the input bus holders active. The integrated ROM build awaits a board check.
 
 ## EEPROM history
 T48/Minipro successfully wrote/read/verified 28C256. Historical manual write with 4.7k pull-downs, switches to VCC and /WE pulse had symptom 1→FF. Only revisit if recurring; check CE/OE/WE, stable address/data, polarity, actual levels and pull-downs, not delay alone.
@@ -67,21 +68,18 @@ T48/Minipro successfully wrote/read/verified 28C256. Historical manual write wit
 KiCad 10.0.4 macOS. Freerouting 2.2.4 fixed SES parsing issue. Ground zone: copper layer/net GND, refill B. F.Mask/B.Mask are solder-mask openings, not copper, include in Gerbers. Check layer, clearance, thermal, net and refill if GND connection appears missing. Avoid inventing duplicate-track menu names.
 
 ## Startup text/version
-TITLE_TEXT “-Z80 mainboard-”; MONITOR_PREFIX “Monitor  ”; START_TEXT includes CR/LF and “Z80 mainboard - AlberTovar@gmail.com - 2026”; VERSION_TEXT “v.1.002”. Version label defined once. Next complete program version v.1.003 only when a complete monitor is requested/produced; don't bump for discussion.
+TITLE_TEXT “-Z80 mainboard-”; MONITOR_PREFIX “Monitor  ”; START_TEXT includes CR/LF and “Z80 mainboard - AlberTovar@gmail.com - 2026”; VERSION_TEXT “v.1.004”. Version label is defined once.
 
-## ROM/resident split proposal (not implemented)
-ROM stage: LCD/banner; UART init; CRC; serial CRC report; copy resident monitor only if CRC OK; safe ROM disable transition. CRC failure stays in ROM error state.
-Resident stage: command interpreter and handlers (help/load/loadbin/dump/go as confirmed by ASM); UART routines using existing configuration; vars/buffer/private stack at 0000h–0FFFh; load commands protect this region; user RAM 1000h–FFFFh. Exclude LCD boot text, CRC calculation, UART initialization.
-Do not write full revised monitor until user asks. Inspect ASM, size, variables/buffer/stack, copy boundaries and transition first.
+## ROM/resident split (confirmed boot transition, 2026-11-15)
+ROM stage: PPI inputs; LCD/banner; UART init; CRC; serial CRC report; lower-SRAM test; copy of the selected resident ranges; in-place ROM-disable transition. CRC failure stays in a ROM-side HALT state.
+Resident stage: command interpreter and handlers (help/load/loadbin/dump/go); UART and hexadecimal output routines using the existing UART configuration; vars/buffer/private stack at 0000h–0FFFh; user RAM 1000h–FFFFh. PPI initialization, LCD boot text/init, CRC calculation/reporting and UART initialization remain ROM-only. A post-transition test verifies 1000h–FFFFh. The switch continuation executes at 0154h; the monitor is not currently a compact image beginning at 0000h.
 
 ## CRC
 CRC-16/CCITT-FALSE: init FFFFh, polynomial 1021h, MSB first, over 0000h–7FFDh; stored 7FFEh–7FFFh MSB first. ROM file padded to 32768 bytes.
 
-## SRAM A15 proposal / critical transition
-Proposal: A15_SRAM = A15_Z80 AND RAMONLY. RAMONLY=0 during ROM stage forces SRAM physical A15 low; RAMONLY=1 passes A15. Not implemented/verified. SRAM chip select still uses original Z80 A15. Current RAM_CS only selects SRAM for logical upper addresses while ROM is enabled. Copy logic must read ROM low and write SRAM through selected high logical addresses with correct physical alias. Z80 fetches next PC after ROM latch change; bytes there must be valid or use trampoline. Verify exact schematic/latch polarity/source ASM before wiring/coding.
+## SRAM A15 / critical transition (confirmed boot transition, 2026-11-15)
+The current Memory schematic shows U9 gating Z80 A15 with the physical Q0 latch output (`ROM_ENABLE`) before SRAM A15. The firmware copies low-ROM resident ranges to their 8000h aliases while Q0 is low, then writes 01h to Q0. The successor of that OUT is copied at the same low address, providing the first RAM-only fetch. SRAM CS still uses original Z80 A15. The successful `RAM-only OK` result and prompt confirm this sequence for the current boot path.
 
 ## Open items
-- Clock discrepancy: older project context says 4MHz; later user mentioned 8MHz. Confirm actual current frequency.
-- Inspect current ASM and resident image size.
-- Validate proposed A15 circuitry and ROM/RAM transition.
-- Confirm current command set from latest source.
+- **Partially CONFIRMED boundaries:** `load` and `loadbin` reject 0FFFh; `load`, `sendbin.py`/`loadbin FFFF 0001`, and `loadbin FFFE 0002` write correctly at the upper boundary; `loadbin FFFF 0002` and `loadbin FFFE 0003` reject crossings; and `dump ffff 0000` reports a syntax error. Firmware rejects `loadbin` length 0000h before receiving data; this behavior remains pending hardware validation.
+- **PROPOSED after validation:** replace the fragmented fixed-address resident ranges with a separately built compact resident image starting at 0000h. Do not undertake this redesign before boundary cases are validated.

@@ -13,13 +13,13 @@
 |---|---|
 | 0000h–FFFFh | SRAM (64KiB) |
 
-## Proposed resident map (not implemented)
+## RAM-resident monitor map (confirmed boot transition, 2026-11-15)
 | Range | Purpose |
 |---|---|
 | 0000h–0FFFh | Monitor, variables, input buffer, private stack (4KiB) |
 | 1000h–FFFFh | User RAM (60KiB) |
 
-Confirm assembled resident size includes code, UART routines, vars, buffer and stack. Historical F000h–FFFFh monitor reservation is software-only.
+`monitor.asm` implements this layout. Its copied resident code and text occupy addresses below 0800h; the command buffer is 0800h–087Fh, variables finish at 0888h, and the private stack grows down from 0FFFh. The board completed the ROM-to-RAM transition and the 1000h–FFFFh RAM test on 2026-11-15. Basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are confirmed; boundary cases remain pending validation.
 
 ## Transition notes
-ROM reads are low logical addresses; current RAM_CS selects upper logical addresses when ROM is enabled. SRAM A15 aliasing is a proposal. Copy and ROM disable must account for SRAM CS, physical address mapping and next PC fetch. Design a valid trampoline; do not assume transition safe.
+With ROM enabled, RAM_CS selects logical 8000h–FFFFh. The current schematic routes Z80 A15 and the physical Q0 ROM-control latch output through U9 to SRAM A15. The firmware copies selected low-ROM resident ranges to their 8000h aliases, then writes 01h to the control latch. The instruction following that OUT is present at the same low address in copied SRAM, so it is the first instruction fetched after ROM is disabled. This sequence was confirmed by a successful RAM-only boot on 2026-11-15.

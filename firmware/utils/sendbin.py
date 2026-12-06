@@ -10,7 +10,7 @@ import serial
 def main():
     if len(sys.argv) != 4:
         print(f"Uso: {sys.argv[0]} PUERTO DIRECCION fichero.bin")
-        print(f"Ejemplo: {sys.argv[0]} /dev/ttyUSB0 8000 programa.bin")
+        print(f"Ejemplo: {sys.argv[0]} /dev/ttyUSB0 1000 programa.bin")
         sys.exit(1)
 
     port = sys.argv[1]
@@ -20,11 +20,11 @@ def main():
     if not data:
         sys.exit("Error: el fichero está vacío.")
 
-    if not 0x8000 <= address < 0xF000:
-        sys.exit("Error: la dirección debe estar entre 8000 y EFFF.")
+    if not 0x1000 <= address <= 0xFFFF:
+        sys.exit("Error: la dirección debe estar entre 1000 y FFFF.")
 
-    if address + len(data) > 0xF000:
-        sys.exit("Error: el fichero sobrepasa el límite EFFF.")
+    if address + len(data) > 0x10000:
+        sys.exit("Error: el fichero sobrepasa el límite FFFF.")
 
     if len(data) > 0xFFFF:
         sys.exit("Error: fichero demasiado grande.")

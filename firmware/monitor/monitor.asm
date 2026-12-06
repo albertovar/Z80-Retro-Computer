@@ -5,30 +5,35 @@
 ; ==========================================
 
 UART_PORT:          EQU 00h
+PPI_CONTROL_PORT:   EQU 0Bh
+PPI_MODE0_INPUT:    EQU 9Bh
 CONTROL_PORT:       EQU 10h
 LCD_PORT:           EQU 18h
 LEDS_PORT:          EQU 20h
 SWITCHES_PORT:      EQU 28h
 
 ; ==========================================
-; RAM VARIABLES
+; RAM-RESIDENT MONITOR MEMORY MAP
 ;
-; F000-F07F: command buffer
-; F080-F081: initial address for DUMP
-; F082-F083: end address (temporarily), then byte count
-; F084-F085: load address
-; F086:      byte counter per line
-; F087-F088: byte counter for LOADBIN
+; 0800h-087Fh: command buffer
+; 0880h-0881h: initial address for DUMP
+; 0882h-0883h: end address (temporarily), then byte count
+; 0884h-0885h: load address
+; 0886h:       byte counter per line
+; 0887h-0888h: byte counter for LOADBIN
+; 0889h-0FFFh: private stack
 ;
-; LOAD does not allow writes at F000h or above.
+; User RAM: 1000h-FFFFh.
 ; ==========================================
 
-COMMAND_BUFFER:         EQU 0F000h
-DUMP_ADDRESS:           EQU 0F080h
-DUMP_BYTE_COUNT:        EQU 0F082h
-LOAD_ADDRESS:           EQU 0F084h
-DUMP_LINE_BYTE_COUNT:   EQU 0F086h
-LOADBIN_BYTE_COUNT:     EQU 0F087h
+COMMAND_BUFFER:         EQU 0800h
+DUMP_ADDRESS:           EQU 0880h
+DUMP_BYTE_COUNT:        EQU 0882h
+LOAD_ADDRESS:           EQU 0884h
+DUMP_LINE_BYTE_COUNT:   EQU 0886h
+LOADBIN_BYTE_COUNT:     EQU 0887h
+RAM_STACK_TOP:          EQU 0FFFh
+USER_RAM_START:         EQU 1000h
 
 
 ; ==========================================
@@ -39,10 +44,10 @@ START:
         LD SP,0FFFFh
 
         ; ----------------------------------
-        ; Initialize LCD
+        ; Park PPI ports as inputs, then initialize LCD
         ; ----------------------------------
 
-        CALL LCD_INIT
+        CALL ROM_INIT_IO
 
         LD A,080h
         CALL LCD_CMD
@@ -118,11 +123,15 @@ START:
         LD HL,ROM_OK_TEXT
         CALL SERIAL_PRINT
 
-        JR PRINT_ROM_CRC
+        CALL PRINT_ROM_CRC
+        JP RAM_TEST
 
 ROM_CRC_BAD:
         LD HL,ROM_ERROR_TEXT
         CALL SERIAL_PRINT
+
+        CALL PRINT_ROM_CRC
+        HALT
 
 PRINT_ROM_CRC:
         LD A,D
@@ -133,12 +142,7 @@ PRINT_ROM_CRC:
 
         LD HL,CRLF_TEXT
         CALL SERIAL_PRINT
-
-        ; ==================================
-        ; RAM TEST
-        ; ==================================
-
-        JP RAM_TEST
+        RET
 
 
 ; ==========================================
@@ -363,15 +367,118 @@ RAM_CHECK_00:
         LD HL,RAM_OK_TEXT
         CALL SERIAL_PRINT
 
-        JP MONITOR_LOOP
+        JP RAM_TRANSITION
 
 RAM_ERROR:
         LD SP,0FFFFh
 
         LD HL,RAM_ERROR_TEXT
         CALL SERIAL_PRINT
+        HALT
 
+
+; ==========================================
+; ROM-TO-RAM TRANSITION
+;
+; With ROM enabled, the SRAM A15 gate forces
+; physical SRAM A15 low. Writing the resident
+; image at 8000h+ therefore fills physical
+; SRAM addresses 0000h-7FFFh.
+;
+; The OUT instruction executes from ROM. Its
+; successor is fetched from the copied SRAM
+; image after Q0 enables RAM-only mode.
+; ==========================================
+
+RESIDENT_CODE_START:
+RAM_TRANSITION:
+        LD HL,RESIDENT_CODE_START
+        LD DE,RESIDENT_CODE_START+08000h
+        LD BC,RESIDENT_CODE_END-RESIDENT_CODE_START
+        LDIR
+
+        LD HL,RESIDENT_UART_START
+        LD DE,RESIDENT_UART_START+08000h
+        LD BC,RESIDENT_UART_END-RESIDENT_UART_START
+        LDIR
+
+        LD HL,RESIDENT_TEXT_START
+        LD DE,RESIDENT_TEXT_START+08000h
+        LD BC,RESIDENT_TEXT_END-RESIDENT_TEXT_START
+        LDIR
+
+        ; Q0 = 1: ROM disabled and SRAM A15 follows Z80 A15.
+        LD A,001h
+        OUT (CONTROL_PORT),A
+
+RAM_MODE_ENTRY:
+        LD SP,RAM_STACK_TOP
+        JP RAM_ONLY_TEST
+
+
+; ==========================================
+; RAM-ONLY TEST
+;
+; The ROM-mode test already verified physical
+; SRAM 0000h-7FFFh through the 8000h alias.
+; This test verifies the remaining user RAM.
+; ==========================================
+
+RAM_ONLY_TEST:
+        LD HL,USER_RAM_START
+
+RAM_ONLY_WRITE_FF:
+        LD (HL),0FFh
+        INC HL
+
+        LD A,H
+        OR L
+        JR NZ,RAM_ONLY_WRITE_FF
+
+        LD HL,USER_RAM_START
+
+RAM_ONLY_CHECK_FF:
+        LD A,(HL)
+        CP 0FFh
+        JR NZ,RAM_ONLY_ERROR
+
+        INC HL
+
+        LD A,H
+        OR L
+        JR NZ,RAM_ONLY_CHECK_FF
+
+        LD HL,USER_RAM_START
+
+RAM_ONLY_WRITE_00:
+        LD (HL),00h
+        INC HL
+
+        LD A,H
+        OR L
+        JR NZ,RAM_ONLY_WRITE_00
+
+        LD HL,USER_RAM_START
+
+RAM_ONLY_CHECK_00:
+        LD A,(HL)
+        OR A
+        JR NZ,RAM_ONLY_ERROR
+
+        INC HL
+
+        LD A,H
+        OR L
+        JR NZ,RAM_ONLY_CHECK_00
+
+        LD HL,RAM_ONLY_OK_TEXT
+        CALL SERIAL_PRINT
         JP MONITOR_LOOP
+
+RAM_ONLY_ERROR:
+        LD HL,RAM_ONLY_ERROR_TEXT
+        CALL SERIAL_PRINT
+        HALT
 
 
 ; ==========================================
@@ -645,7 +752,7 @@ DUMP_DONE:
 ; binary bytes through UART. Any value,
 ; including 00h, 0Ah, and 0Dh, is valid data.
 ;
-; Allowed range: 8000h - EFFFh.
+; Allowed range: 1000h - FFFFh.
 ; ==========================================
 
 CMD_LOADBIN:
@@ -654,13 +761,11 @@ CMD_LOADBIN:
         CALL PARSE_HEX16
         JP NC,CMD_BAD_ARGS
 
-        ; Initial address >= 8000h and < F000h
+        ; Initial address >= 1000h
 
         LD A,D
-        CP 080h
+        CP 010h
         JP C,LOAD_RANGE_ERROR
-        CP 0F0h
-        JP NC,LOAD_RANGE_ERROR
 
         ; Save initial address
 
@@ -681,7 +786,7 @@ CMD_LOADBIN:
 
         LD A,D
         OR E
-        JP Z,CMD_BAD_ARGS
+        JP Z,LOAD_RANGE_ERROR
 
         ; Save length
 
@@ -700,21 +805,16 @@ CMD_LOADBIN:
         JP NZ,CMD_BAD_ARGS
 
         ; Check that address + length does not
-        ; exceed F000h. Exclusive F000h is
-        ; valid as the final limit.
+        ; exceed 10000h. An exact 10000h sum
+        ; is valid because FFFFh is inclusive.
 
         LD HL,(LOAD_ADDRESS)
         LD DE,(LOADBIN_BYTE_COUNT)
         ADD HL,DE
-        JP C,LOAD_RANGE_ERROR
+        JR NC,LOADBIN_RANGE_OK
 
         LD A,H
-        CP 0F0h
-        JR C,LOADBIN_RANGE_OK
-        JP NZ,LOAD_RANGE_ERROR
-
-        LD A,L
-        OR A
+        OR L
         JP NZ,LOAD_RANGE_ERROR
 
 LOADBIN_RANGE_OK:
@@ -745,7 +845,7 @@ LOADBIN_RECEIVE:
 ; COMMAND: load AAAA
 ;
 ; Example:
-;   load 8000
+;   load 1000
 ;   3E 41 D3 20 76
 ;   .
 ;
@@ -753,24 +853,18 @@ LOADBIN_RECEIVE:
 ; A period ends the load.
 ;
 ; Allowed destination range:
-;   8000h - EFFFh
+;   1000h - FFFFh
 ; ==========================================
 
 CMD_LOAD:
         CALL PARSE_HEX16
         JP NC,CMD_BAD_ARGS
 
-        ; RAM starts at 8000h
+        ; User RAM starts at 1000h
 
         LD A,D
-        CP 080h
+        CP 010h
         JP C,LOAD_RANGE_ERROR
-
-        ; Reserve F000h and above
-        ; for the buffer and variables.
-
-        CP 0F0h
-        JP NC,LOAD_RANGE_ERROR
 
         ; Save destination address
 
@@ -866,11 +960,11 @@ LOAD_PARSE_BYTES:
         JP NZ,LOAD_BAD_DATA
 
 LOAD_STORE_BYTE:
-        ; Do not write at F000h or above.
+        ; Do not write below 1000h.
 
         LD A,(LOAD_ADDRESS+1)
-        CP 0F0h
-        JP NC,LOAD_RANGE_ERROR
+        CP 010h
+        JP C,LOAD_RANGE_ERROR
 
         ; Store byte at the current address.
 
@@ -1189,6 +1283,8 @@ SKIP_SPACES:
         JR SKIP_SPACES
 
 
+RESIDENT_CODE_END:
+
 ; ==========================================
 ; HD44780 LCD INITIALIZATION
 ; ==========================================
@@ -1287,6 +1383,8 @@ LCD_PRINT_LOOP:
 ; Terminator: 00h
 ; ==========================================
 
+RESIDENT_UART_START:
+
 SERIAL_PRINT:
 SERIAL_PRINT_LOOP:
         LD A,(HL)
@@ -1316,7 +1414,6 @@ UART_WAIT_TX:
         OUT (UART_PORT+0),A
 
         RET
-
 
 ; ==========================================
 ; PRINT BYTE AS TWO HEX DIGITS
@@ -1359,6 +1456,8 @@ HEX_DIGIT_NUM:
         RET
 
 
+RESIDENT_UART_END:
+
 ; ==========================================
 ; LCD DELAYS
 ; ==========================================
@@ -1398,14 +1497,14 @@ DELAY_LONG_LOOP:
 ; ==========================================
 
 TITLE_TEXT:
-        DB "-Z80 mainboard-",00h
+        DB "-Z80  mainboard-",00h
 
 MONITOR_PREFIX:
         DB "Monitor  ",00h
 
 ; Version
 VERSION_TEXT:
-        DB "v.1.003",00h
+        DB "1.01.00",00h
 
 ; ==========================================
 ; SERIAL TEXT
@@ -1428,6 +1527,7 @@ RAM_OK_TEXT:
 RAM_ERROR_TEXT:
         DB "RAM ERROR",0Dh,0Ah,00h
 
+RESIDENT_TEXT_START:
 CRLF_TEXT:
         DB 0Dh,0Ah,00h
 
@@ -1440,7 +1540,7 @@ UNKNOWN_TEXT:
 HELP_TEXT:
         DB "Available commands  :",0Dh,0Ah
         DB "  help              - Show this help",0Dh,0Ah
-        DB "  load AAAA         - Load hex bytes from AAAA address RAM (interactive)",0Dh,0Ah
+        DB "  load AAAA         - Load hex bytes into RAM at AAAA (interactive)",0Dh,0Ah
         DB "  loadbin AAAA NNNN - Receive NNNN binary bytes",0Dh,0Ah
         DB "  dump AAAA BBBB    - Dump memory range from AAAA to BBBB",0Dh,0Ah
         DB "  go AAAA           - Execute at address AAAA",0Dh,0Ah,00h
@@ -1486,3 +1586,18 @@ LOAD_ERROR_TEXT:
 
 LOAD_RANGE_TEXT:
         DB "load range error",0Dh,0Ah,00h
+
+RAM_ONLY_OK_TEXT:
+        DB "RAM-only OK",0Dh,0Ah,00h
+
+RAM_ONLY_ERROR_TEXT:
+        DB "RAM-only ERROR",0Dh,0Ah,00h
+
+RESIDENT_TEXT_END:
+
+; ROM-only startup helper. Keep it after the fixed-address resident ranges.
+ROM_INIT_IO:
+        ; Disable the PPI output drivers. The input bus holders remain active.
+        LD A,PPI_MODE0_INPUT
+        OUT (PPI_CONTROL_PORT),A
+        JP LCD_INIT

@@ -9,13 +9,13 @@
 
 ## Hardware
 
-- CPU: SGS/ST Z8400AB1 Z80A&#x20;
+- CPU: SGS/ST Z8400AB1 Z80A. Use the current board’s 8 MHz CPU clock for firmware timing.
 - ROM: AT28C256, 32 KiB.
 - SRAM: W24512AK, 64 KiB.
 - Standard memory mode:
   - ROM: 0000h–7FFFh.
   - SRAM: 8000h–FFFFh.
-- RAM_ONLY mode and ROM-to-RAM transition are not yet validated.
+- **CONFIRMED (2026-11-15):** RAM_ONLY mode, the ROM-to-RAM transition, the post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` monitor paths are working. Command boundary cases remain pending validation.
 
 ## Firmware
 
@@ -25,6 +25,7 @@
 - Check memory addresses, register usage and stack placement carefully.
 - Do not overwrite reserved memory areas.
 - Preserve existing firmware behavior unless a change is requested.
+- The current resident monitor is copied as fixed-address ROM ranges through the `8000h` SRAM alias; do not compact or relocate it unless the user explicitly requests the proposed resident-image redesign.
 
 ## Documentation
 

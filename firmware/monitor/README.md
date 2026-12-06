@@ -1,6 +1,10 @@
 # Monitor Firmware
 
-Add authoritative ASM source here. Prior conversation referenced `Z80_monitor_loadbin.asm`, but it has not been imported here; do not assume this is the latest firmware.
+The authoritative monitor source is [`monitor.asm`](monitor.asm). The ROM-to-RAM transition, post-transition RAM test, `Z80>` prompt, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). Boundary cases remain pending validation.
+
+## PPI startup
+
+At reset, the ROM writes 9Bh to the 82C55A control register at 0Bh before LCD initialization. Ports A, B and both halves of C are Mode 0 inputs with their output drivers disabled and their input bus holders active. The startup helper runs from ROM. The standalone input and output tests passed on hardware, and the integrated startup build awaits a board check.
 
 ## Memory map
 
@@ -15,7 +19,7 @@ The computer supports two memory configurations. The selected configuration chan
 
 **Important:** `7FFFh` is still ROM in standard mode. The stack and writable data must be placed in RAM before using operations such as `CALL`, `PUSH`, or `RET`.
 
-The monitor currently reserves `F000h–FFFFh` for its buffer, variables, and stack (a firmware convention). Consequently, the `sendbin.py` utility limits user binary transfers to `8000h–EFFFh`.
+Before switching memory modes, startup code uses the physical lower SRAM through its `8000h–FFFFh` alias. This is not the runtime user-memory layout.
 
 ### RAM-only mode (ROM disabled)
 
@@ -23,7 +27,7 @@ The monitor currently reserves `F000h–FFFFh` for its buffer, variables, and st
 |---|---:|---|---|
 | `0000h–FFFFh` | 64 KiB | SRAM | SRAM is mapped across the entire Z80 address space; ROM is not visible. |
 
-In RAM-only mode, the full 64 KiB address space is RAM. A proposed monitor layout is `0000h–0FFFh` for the monitor and `1000h–FFFFh` for user RAM, but **this layout is only a proposal and has not been implemented or validated**.
+In RAM-only mode, the full 64 KiB address space is RAM. The confirmed boot layout reserves `0000h–0FFFh`: copied code and text occupy addresses below `0800h`, the command buffer is `0800h–087Fh`, variables end at `0888h`, and the private stack starts at `0FFFh`. User RAM is `1000h–FFFFh`.
 
 ### Memory-map comparison
 
@@ -33,9 +37,9 @@ In RAM-only mode, the full 64 KiB address space is RAM. A proposed monitor layou
 | `8000h–FFFFh` | SRAM | SRAM |
 | Reset vector at `0000h` | ROM | SRAM (must contain valid startup code) |
 | Total addressable RAM | 32 KiB | 64 KiB |
-| `sendbin.py` supported load range | `8000h–EFFFh` | Not currently supported by the utility |
+| `sendbin.py` supported load range | Startup-only alias; do not load user programs | `1000h–FFFFh` |
 
-**Note:** `sendbin.py` currently assumes standard mode and validates load addresses in `8000h–EFFFh`. It must be adapted before using it to load binaries in RAM-only mode.
+**Note:** `sendbin.py` follows the RAM-resident monitor layout and validates `1000h–FFFFh`; it rejects a transfer that crosses `FFFFh`.
 
 ## Build and ROM programming workflow
 
@@ -95,17 +99,17 @@ This is the command recorded in shell history. The `-s` option is used in the re
 
 The utility is [`firmware/utils/sendbin.py`](../utils/sendbin.py). It sends a binary file to the monitor over the UART and asks the monitor to store it in RAM.
 
-**Standard memory mode:** ROM occupies `0000h–7FFFh`; SRAM is mapped at `8000h–FFFFh`. Therefore, the first address of RAM in standard mode is **`8000h`**.
+After the confirmed ROM-to-RAM transition, user RAM begins at **`1000h`**.
 
 Example (from the repository root):
 
 ```sh
-python3 firmware/utils/sendbin.py /dev/ttyUSB0 8000 SWITCHES_monitor.bin
+python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin
 ```
 
 Arguments:
 - `/dev/ttyUSB0`: serial port
-- `8000`: load address, interpreted by the script as **hexadecimal** (`8000h`)
+- `1000`: load address, interpreted by the script as **hexadecimal** (`1000h`)
 - `SWITCHES_monitor.bin`: binary file to transfer
 
 Implementation details confirmed from `sendbin.py`:
@@ -113,10 +117,10 @@ Implementation details confirmed from `sendbin.py`:
 - Sends the monitor command `loadbin <address> <length>\r`, with address and byte count in four-digit hexadecimal.
 - Waits up to 10 s for `READY` before sending the raw file bytes.
 - Waits up to 30 s for the monitor's `loadbin complete` confirmation.
-- Validates the load address is in `8000h–EFFFh` and that the transfer does not extend beyond `EFFFh` (the upper boundary is exclusive at `F000h`).
+- Validates the load address is in `1000h–FFFFh` and that the transfer does not extend beyond `FFFFh`.
 - Requires Python's `pyserial` module.
 
-The current utility restricts transfers to `8000h–EFFFh`, consistent with the monitor's reserved upper RAM area at `F000h–FFFFh`.
+The current utility restricts transfers to `1000h–FFFFh`, preserving the RAM-resident monitor area at `0000h–0FFFh`.
 
 ## Tools used in the workflow
 
@@ -148,11 +152,11 @@ RAM binary load:
 
 ```sh
 z80asm -o SWITCHES_monitor.bin SWITCHES_monitor.asm
-python3 firmware/utils/sendbin.py /dev/ttyUSB0 8000 SWITCHES_monitor.bin
+python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin
 ```
 
 ## Documentation gaps / pending verification
 
 - Record how to install `z80asm`, Python 3, `pyserial` and Minipro on the target Linux distribution.
 - Confirm the exact assembler package/version and options.
-- Firmware ASM source has not yet been imported into this repository; preserve the distinction between historical commands and the current authoritative source.
+- Validate transfers that end at `FFFFh`, invalid ranges, and the `1000h` and `FFFFh` boundaries of all monitor commands.

@@ -18,7 +18,7 @@ This document is the consolidated project context and technical reference for fu
 - Focus on testing, bring-up, and firmware rather than redesign.
 
 ## CPU and reset
-CPU: SGS/ST Z8400AB1 Z80A, DIP-40.
+CPU: SGS/ST Z8400AB1 Z80A, DIP-40. The current board runs at 8 MHz (confirmed by the operator on 2026-12-06).
 - RESET pin 26, active-low; BUSREQ pin 25, WAIT pin 24, BUSACK pin 23, WR pin 22, RD pin 21, IORQ pin 20, MREQ pin 19, HALT pin 18, INT pin 16, NMI pin 17, CLK pin 6, +5 V pin 11, GND pin 29.
 - A0–A10: pins 30–40; A11 pin 1, A12 pin 2, A13 pin 3, A14 pin 4, A15 pin 5. RESET is pin 26; pin 35 is A5.
 - BUSREQ, WAIT, INT and NMI are normally held inactive HIGH with 10k pull-ups.
@@ -36,8 +36,9 @@ Reset, ROM fetch, execution, HALT, ROM/RAM selection, ROM reads and 74HC138 outp
 - **Standard mode:** ROM at 0000h–7FFFh; SRAM at 8000h–FFFFh.
 - **RAMONLY mode:** SRAM at 0000h–FFFFh.
 - 7FFFh is ROM in standard mode. Set SP to valid RAM (e.g. FFFFh) before CALL/RET.
-- Existing monitor software reserves F000h–FFFFh for buffer, variables and stack; this is not hardware-protected.
-- **PROPOSED, not implemented:** RAMONLY monitor at 0000h–0FFFh (4 KiB), user RAM at 1000h–FFFFh (60 KiB). Confirm resident code, routines, variables, buffer and stack all fit. User previously reported about 1691 bytes of monitor code excluding ROM padding and CRC; this is not a verified resident-image size.
+- The previous monitor software reserved F000h–FFFFh for buffer, variables and stack; this was a firmware convention, not hardware protection.
+- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAM-resident monitor map at 0000h–0FFFh, with user RAM at 1000h–FFFFh. The copied image uses code/text below 0800h, a command buffer at 0800h–087Fh, variables through 0888h, and a private stack from 0FFFh downward. The board reported `ROM OK CRC:E711`, `RAM OK`, `RAM-only OK`, and the `Z80>` prompt. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; command boundary cases remain PENDING.
+- **CONFIRMED resident ranges:** source ROM ranges 012Fh–047Ch, 04CBh–04FBh, and 0595h–0787h are copied to their 8000h aliases before the mode switch. After the switch they appear at the same low SRAM addresses. The gaps, including 0000h–012Eh, are intentionally not copied because they are ROM-only startup code; do not treat their zero contents as a fault.
 
 ## Memory decoder — confirmed
 Inputs: A15, effective ROMENABLE, MREQ. ROM_CS and RAM_CS are active-low.
@@ -126,7 +127,9 @@ The decoder is considered correct for the intended architecture. Do not conflate
 ## 82C55 PPI
 - I/O range 08h–0Fh/Y1.
 - Reset is active-high.
-- Do not invent port assignments or behavior not confirmed by the schematic/source.
+- **CONFIRMED (2026-12-06):** The static Mode 0 test lit all 24 outputs after writing FFh to ports A, B and C. Pressing reset extinguished all LEDs, and they lit again after startup.
+- **CONFIRMED (2026-12-06):** The standalone Mode 0 input monitor reads A, B and C and refreshes the LCD with their hexadecimal values. The bidirectional output sweep also passed.
+- ROM startup writes 9Bh to 0Bh to leave A, B and both halves of C as inputs with their output drivers disabled. The input bus holders remain active. Hardware validation of this integrated ROM build is pending.
 
 ## EEPROM programming history
 - T48/Minipro successfully wrote, read and verified the AT28C256.
@@ -146,27 +149,29 @@ Current ASM definitions:
 - TITLE_TEXT: `-Z80 mainboard-`
 - MONITOR_PREFIX: `Monitor  `
 - START_TEXT contains CR/LF and `Z80 mainboard - AlberTovar@gmail.com - 2026`
-- VERSION_TEXT: `v.1.002`
+- VERSION_TEXT: `v.1.004`
 - Define the version string only once and reuse it.
-- Next complete monitor version should be v.1.003. Do not increment for planning or partial edits; increment only when producing a complete new monitor program.
+- Define the version string only once and reuse it. Increment only for a complete monitor program.
 
-## Proposed ROM startup / RAM-resident monitor split (not implemented)
+## ROM startup / RAM-resident monitor split (confirmed boot transition, 2026-11-15)
 ROM startup:
-1. Initialize LCD and display identification/version.
+1. Configure the PPI as Mode 0 inputs, then initialize the LCD and display identification/version.
 2. Initialize WD8250 for 115200, 8N1.
 3. Calculate CRC.
 4. Report CRC result over serial.
-5. Copy resident monitor to SRAM only if CRC passes.
-6. Perform a safe ROM-to-RAM transition.
+5. Copy the selected resident code, UART/hex output routines and monitor text to SRAM only if CRC passes.
+6. Perform the in-place ROM-to-RAM transition: the instruction after the control-latch OUT is fetched from copied low SRAM.
 7. On CRC failure, remain in a safe ROM-side error state.
+
+Fixed-address copying is intentional. The ROM sources are copied to `source + 8000h` while Q0 is low, so they reappear at their original low addresses after RAM-only mode is enabled. `RAM_MODE_ENTRY` executes at 0154h after the latch write. The copy includes `CRLF_TEXT` at 0595h because `dump` requires it for line endings.
 
 RAM-resident monitor:
 - Command interpreter and handlers (help/load/loadbin/dump/go as confirmed in the actual ASM).
 - UART routines using the already initialized WD8250.
 - Variables, command buffer and private stack in 0000h–0FFFh.
 - Protect 0000h–0FFFh from user writes and permit user area 1000h–FFFFh according to command range semantics.
-- Exclude ROM-only LCD startup/banner, CRC calculation/reporting and UART initialization.
-- Do not produce the complete revised monitor until the user asks. First inspect current ASM, establish exact section boundaries, resident size, variables/buffer/stack, copy range and transition.
+- Exclude ROM-only PPI and LCD startup, the banner, CRC calculation/reporting and UART initialization.
+- `monitor.asm` implements this split. The transition, post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; validate command boundary cases before treating the complete command set as confirmed.
 
 ## CRC
 CRC-16/CCITT-FALSE:
@@ -177,32 +182,27 @@ CRC-16/CCITT-FALSE:
 - Stored at 7FFEh–7FFFh, MSB first.
 - ROM image is padded/fill-sized to 32768 bytes.
 
-## SRAM A15 and ROM/RAM transition — proposal only
-- **PROPOSED, not implemented:** `A15_SRAM = A15_Z80 AND RAMONLY`.
-- RAMONLY=0 during ROM startup/copy would force SRAM physical A15 low; RAMONLY=1 would pass Z80 A15.
-- SRAM chip select must continue to use original Z80 A15 unless the schematic explicitly changes it.
-- With ROM enabled, SRAM is selected at logical 8000h–FFFFh. Copying ROM data to SRAM physical lower 32 KiB would require correct address aliasing and write conditions.
-- A15 manipulation alone does not guarantee the transition works.
-- The Z80 fetches the next instruction after the ROM-control write. Ensure the corresponding SRAM address contains valid continuation code or use a carefully designed trampoline.
-- Verify exact schematic, latch polarity, SRAM pin and source ASM before wiring or coding.
+## SRAM A15 and ROM/RAM transition — confirmed boot transition (2026-11-15)
+- The current `Memory.kicad_sch` routes Z80 A15 and the physical Q0 ROM-control latch output (`ROM_ENABLE` net) through U9 (74HC08) to SRAM A15. The schematic therefore indicates `A15_SRAM = A15_Z80 AND Q0`.
+- Q0 is reset low. During ROM startup/copy it forces physical SRAM A15 low, so writes at logical 8000h+ fill physical SRAM 0000h–7FFFh. Writing 01h to the control latch sets Q0 high; ROM is disabled by the decoder inversion and SRAM A15 then follows Z80 A15.
+- SRAM chip select continues to use original Z80 A15 through the existing decoder.
+- The firmware copies the successor of its control-latch OUT at the same low address in SRAM, then sets SP to 0FFFh without executing RET across the mapping change.
+- The observed successful transition and RAM-only test confirm this path sufficiently for the current boot implementation. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; command boundary cases still require validation.
 
 
 ## TODO / pending work
-1. **Validate the 82C55 PPI hardware and software.** It has not been tested yet because it was not a priority. Verify basic read/write operation and document the actual port configuration and behavior.
-2. **Validate the ROM-to-RAM switch at address 0000h.** Test whether the spare AND gate intended for the SRAM A15 path, with Z80 A15 and ROM_ENABLE as its inputs, can implement the required ROM-to-RAM switching so execution can begin at SRAM address 0000h. This is a proposal only; verify signal polarity, actual schematic wiring, SRAM address mapping, and the transition before considering it confirmed.
-3. **Adapt a CP/M clone to this Z80 Retro Computer.** Select a suitable clone/version and determine the required memory layout, BIOS/BDOS/CCP integration, UART console support, and boot path once the memory-switching design is validated.
+1. **Validate the updated main monitor ROM on the board.** Standalone 82C55A Mode 0 input and output tests passed. Verify the integrated startup build.
+2. **Validate zero-length `loadbin` rejection.** The lower boundary is confirmed: `load 0fff` and `loadbin 0fff 0001` reject. The upper endpoints are confirmed: `load ffff`, `sendbin.py` with `loadbin FFFF 0001`, and `loadbin FFFE 0002` all store bytes correctly. Crossing rejection is confirmed by `loadbin FFFF 0002` and `loadbin FFFE 0003`; `dump ffff 0000` correctly reports a syntax error. Firmware now rejects length 0000h before `READY`; validate that behavior and the remaining command boundaries.
+3. **Adapt a CP/M clone to this Z80 Retro Computer.** Select a suitable clone/version and determine the required memory layout, BIOS/BDOS/CCP integration, UART console support, and boot path using the confirmed memory-switching design.
+4. **PROPOSED: compact resident-image redesign.** Only after the existing command set is fully validated, build a dedicated RAM monitor image with a deliberate entry at 0000h. Keep the current fixed-address selective-copy design as the validated baseline; do not copy the complete ROM merely to fill current low-address gaps.
 
 ## Open items / uncertainties
-- Clock discrepancy: earlier notes say 4 MHz; later discussion mentioned 8 MHz. Confirm the actual current clock before relying on it.
-- Inspect current ASM and determine actual resident monitor size.
-- Validate SRAM A15 proposal and ROM/RAM transition.
-- Confirm command set from the latest source.
+- Validate zero-length `loadbin` rejection and the remaining RAM-resident command boundaries.
 
 ## Firmware utility scripts
 - Utilities live in `firmware/utils/`: `make_rom.py` and `sendbin.py`.
 - `make_rom.py` takes the assembled binary (e.g. `monitor.bin`), pads it with `00h` through 7FFDh, computes CRC-16/CCITT-FALSE over 0000h–7FFDh, stores the CRC MSB-first at 7FFEh–7FFFh, and writes a 32 KiB output image (e.g. `monitor_CRC.bin`). The monitor uses this CRC to check ROM integrity. **Program the generated `*_CRC.bin` image into the ROM**, not the original assembler output. Example: `python3 make_rom.py monitor.bin monitor_CRC.bin`.
 - `sendbin.py` transfers a binary to the monitor over UART (115200 baud) using the monitor's `loadbin` command and waits for READY and `loadbin complete`.
-- Example: `python3 firmware/utils/sendbin.py /dev/ttyUSB0 8000 SWITCHES_monitor.bin`. The address argument is parsed as hexadecimal.
-- In standard memory mode, ROM is mapped at 0000h–7FFFh and SRAM at 8000h–FFFFh; thus the first RAM address is **8000h**.
-- The current `sendbin.py` restricts the load address to 8000h–EFFFh and prevents transfers crossing F000h, preserving the monitor's reserved F000h–FFFFh area.
+- Example for the RAM-resident monitor: `python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin`. The address argument is parsed as hexadecimal.
+- After the confirmed RAM-only transition, `sendbin.py` permits 1000h–FFFFh and prevents a transfer from crossing FFFFh, preserving the resident monitor area. The basic `loadbin` receive protocol is confirmed; boundary validation remains pending.
 - Requires Python 3 and `pyserial`.
