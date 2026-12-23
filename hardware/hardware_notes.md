@@ -3,6 +3,10 @@
 ## PCB
 KiCad 10.0.4 macOS. PCB fabricated. Freerouting 2.2.4 fixed SES parse issue in 2.2.3. GND zone: select copper layer/net GND and refill B. F.Mask/B.Mask are solder-mask opening layers, not copper; include in Gerbers. Check layer, clearance, thermal, net/refill if GND appears unconnected.
 
+## CPU and clock
+
+**CONFIRMED (2026-12-23):** The assembled board uses an installed 8 MHz CPU crystal. The operator purchased the DIP-40 Z80-compatible CPU from AliExpress, where it was advertised as an original 8 MHz part. Its authenticity and exact manufacturer/speed grade remain unverified. The monitor and CP/M tests passed at the current clock frequency. The schematic lists 8 MHz and the historical PCB/BOM entries list 4 MHz.
+
 ## Reset
 RC/button/two 74HC14: RESET LOW normal/HIGH while pressed; RESET_INV HIGH normal/LOW during reset.
 - Z80 RESET pin26 active-low ← RESET_INV

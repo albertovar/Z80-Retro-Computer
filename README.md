@@ -2,10 +2,10 @@
 
 ![Z80 Retro Computer — 3D PCB render](docs/images/Z80_mainboard.png)
 
-Zilog Z80A homebrew computer.
+Z80-compatible homebrew computer.
 
 ## Architecture
-- CPU: SGS/ST Z8400AB1 Z80A. The current board runs at 8 MHz.
+- CPU: Z80-compatible DIP-40 processor purchased from AliExpress and sold as an original 8 MHz part. Authenticity and exact speed grade are unverified. The current board uses an installed 8 MHz crystal and has passed the monitor and CP/M tests at that frequency.
 - ROM: 28C256, 32 KiB;
 - RAM: 24512AK, 64 KiB.
 - Standard mode: ROM at 0000h–7FFFh; SRAM at 8000h–FFFFh.

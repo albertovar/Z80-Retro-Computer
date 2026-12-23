@@ -12,13 +12,15 @@ This document is the consolidated project context and technical reference for fu
 - Prefer equations and truth tables. Do not repeat disproved diagnoses.
 
 ## Project and PCB
-- Z80A-based retro computer on a fabricated and populated 2-layer PCB, designed in KiCad 10.
+- Z80-compatible retro computer on a fabricated and populated 2-layer PCB, designed in KiCad 10.
 - Freerouting 2.2.4 fixed an SES parsing issue in 2.2.3.
 - DRC before fabrication: zero violations and zero unconnected items.
 - Focus on testing, bring-up, and firmware rather than redesign.
 
 ## CPU and reset
-CPU: SGS/ST Z8400AB1 Z80A, DIP-40. The current board runs at 8 MHz (confirmed by the operator on 2026-12-06).
+CPU: Z80-compatible DIP-40 processor purchased from AliExpress and advertised as an original 8 MHz part. Earlier project notes identified an SGS/ST Z8400AB1 Z80A. The installed processor’s authenticity and exact manufacturer/speed grade remain unverified.
+- **CONFIRMED (2026-12-23):** The operator installed an 8 MHz crystal for the CPU clock. Monitor and CP/M hardware tests passed with this configuration. Use 8 MHz for firmware timing.
+- The current schematic identifies the CPU crystal as 8 MHz. The PCB footprint value and exported BOM still identify the historical 4 MHz crystal.
 - RESET pin 26, active-low; BUSREQ pin 25, WAIT pin 24, BUSACK pin 23, WR pin 22, RD pin 21, IORQ pin 20, MREQ pin 19, HALT pin 18, INT pin 16, NMI pin 17, CLK pin 6, +5 V pin 11, GND pin 29.
 - A0–A10: pins 30–40; A11 pin 1, A12 pin 2, A13 pin 3, A14 pin 4, A15 pin 5. RESET is pin 26; pin 35 is A5.
 - BUSREQ, WAIT, INT and NMI are normally held inactive HIGH with 10k pull-ups.

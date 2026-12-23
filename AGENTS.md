@@ -2,14 +2,14 @@
 
 ## General
 
-- This is a homebrew computer based on the Zilog Z80A processor.
+- This is a homebrew computer based on a Z80-compatible processor.
 - Preserve the existing hardware architecture unless explicitly asked to change it.
 - Inspect existing files before proposing or implementing modifications.
 - Do not invent hardware capabilities or assume unverified functionality.
 
 ## Hardware
 
-- CPU: SGS/ST Z8400AB1 Z80A. Use the current board’s 8 MHz CPU clock for firmware timing.
+- CPU: Z80-compatible DIP-40 processor purchased from AliExpress and sold as an original 8 MHz part. Its authenticity and exact speed grade are unverified. The installed CPU crystal is 8 MHz (confirmed by the operator). Use 8 MHz for firmware timing.
 - ROM: AT28C256, 32 KiB.
 - SRAM: W24512AK, 64 KiB.
 - Standard memory mode:

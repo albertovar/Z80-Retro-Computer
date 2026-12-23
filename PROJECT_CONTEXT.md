@@ -10,10 +10,10 @@
 - Prefer equations and truth tables; don't repeat disproved diagnoses.
 
 ## PCB / project
-Z80A computer; 2-layer KiCad 10 PCB fabricated/populated. Freerouting 2.2.4 fixed SES issue from 2.2.3. DRC before fabrication: zero violations/unconnected. Focus on tests and firmware.
+Z80-compatible computer; 2-layer KiCad 10 PCB fabricated/populated. Freerouting 2.2.4 fixed SES issue from 2.2.3. DRC before fabrication: zero violations/unconnected. Focus on tests and firmware.
 
 ## CPU
-SGS/ST Z8400AB1 Z80A DIP40. The current board runs at 8 MHz.
+Z80-compatible DIP-40 processor purchased from AliExpress and sold as an original 8 MHz part. The earlier SGS/ST Z8400AB1 identification is historical. Authenticity and exact manufacturer/speed grade remain unverified. The installed 8 MHz CPU crystal and successful operation at that frequency were confirmed by the operator on 2026-12-23. The schematic specifies 8 MHz, while the PCB/BOM retain the historical 4 MHz value.
 - RESET pin26 active-low; BUSREQ25 active-low; WAIT24 active-low; BUSACK23; WR22; RD21; IORQ20; MREQ19; HALT18 active-low; INT16 active-low; NMI17 edge; CLK6; +5 pin11; GND29.
 - A0–A10 pins30–40; A11 pin1, A12 pin2, A13 pin3, A14 pin4, A15 pin5. RESET is pin26; pin35 is A5.
 - BUSREQ/WAIT/INT/NMI held inactive HIGH with 10k pullups.
