@@ -14,7 +14,9 @@ This document is the consolidated project context and technical reference for fu
 ## Project and PCB
 - Z80-compatible retro computer on a fabricated and populated 2-layer PCB, designed in KiCad 10.
 - Freerouting 2.2.4 fixed an SES parsing issue in 2.2.3.
-- DRC before fabrication: zero violations and zero unconnected items.
+- DRC before the original fabrication: zero violations and zero unconnected items.
+- **CONFIRMED (2026-12-23):** The operator confirms all current KiCad schematics reflect the hardware modifications already made to the working board. These schematics are the authoritative design reference. The PCB layout, exported BOM and fabrication outputs still belong to the earlier revision.
+- **PENDING:** Synchronize the PCB layout with the current schematics, incorporate the track and logic-gate changes, run ERC/DRC, regenerate the BOM and fabrication outputs, then order and validate the new board revision.
 - Focus on testing, bring-up, and firmware rather than redesign.
 
 ## CPU and reset
@@ -197,6 +199,7 @@ CRC-16/CCITT-FALSE:
 ## TODO / pending work
 **CONFIRMED — CP/M as a separate RAM-loaded operating system (2026-12-23).** The validated general-purpose monitor 1.01.01 is the system loader. CP/M will be loaded through UART and started with the existing go command. CP/M owns the low RAM once started, and hardware reset restores the monitor. Develop CP/M in `firmware/cpm/`. The initial page-zero and transient entry test passed on 2026-12-23. The native CP/M 2.2 build with a custom WD8250 BIOS and 16 KiB RAM disk passed emulator tests. Native cold boot and the empty RAM disk directory are CONFIRMED on the physical board (2026-12-23). File creation, warm boot and deletion are also CONFIRMED on the board. The 60 KiB image with a preloaded HELLO.COM passed board validation. DIR listed the file, HELLO printed its expected message and returned to A>. Native CP/M 2.2 with the RAM disk is CONFIRMED. The CP/M BIOS also displays CP/M 2.2 on the second LCD line while preserving RAM_ONLY mode, confirmed on the board. Load `firmware/cpm/cpm22.bin` at 1000h and start with `go 1000`.
 1. **Persistent storage:** select and implement a storage backend after the initial native CP/M bring-up.
+2. **PCB revision:** update the layout from the fully synchronized schematics, verify routing and design rules, regenerate fabrication files, order and validate the new board.
 
 The proposed compact resident-image redesign is closed by the project owner's decision on 2026-12-23. Keep the existing general-purpose monitor as the validated baseline.
 

@@ -4,6 +4,10 @@
 
 Z80-compatible homebrew computer.
 
+## Hardware revision status
+
+The operator confirmed on 2026-12-23 that the current KiCad schematics incorporate all modifications tested on the assembled board. The PCB layout and manufacturing files still represent the earlier revision. Updating the layout, checking the design, regenerating fabrication files and manufacturing the next revision remain pending. See [PCB revision status](hardware/pcb/README.md).
+
 ## Architecture
 - CPU: Z80-compatible DIP-40 processor purchased from AliExpress and sold as an original 8 MHz part. Authenticity and exact speed grade are unverified. The current board uses an installed 8 MHz crystal and has passed the monitor and CP/M tests at that frequency.
 - ROM: 28C256, 32 KiB;

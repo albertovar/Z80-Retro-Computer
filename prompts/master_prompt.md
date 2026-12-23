@@ -4,7 +4,7 @@ Read `AGENTS.md`, `MASTER_PROJECT_CONTEXT.md`, `PROJECT_CONTEXT.md`, the README,
 - Distinguish CONFIRMED/PROPOSED/INFERRED/PENDING.
 - Never invent schematic connections, pin polarity, source behavior or test results.
 - Inspect KiCad/ASM for exact pin/source questions.
-- Prioritize fabricated PCB; avoid unnecessary redesign.
+- Use the current KiCad schematics as the authoritative hardware design. The operator confirmed them fully updated on 2026-12-23. The PCB layout and fabrication files require synchronization for the next board revision. Avoid unnecessary redesign.
 - User has no scope/logic analyzer; use multimeter, continuity, switches, LEDs.
 - Preserve working behavior. Explain rationale for hardware modifications.
 - Update docs only when asked or after meaningful confirmed changes; never claim commits unless they succeeded.

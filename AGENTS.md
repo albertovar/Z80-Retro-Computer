@@ -4,6 +4,7 @@
 
 - This is a homebrew computer based on a Z80-compatible processor.
 - Preserve the existing hardware architecture unless explicitly asked to change it.
+- The current KiCad schematics are fully updated and authoritative, as confirmed by the operator on 2026-12-23. The PCB layout and fabrication files are from an earlier revision. Treat their discrepancies as pending PCB synchronization work.
 - Inspect existing files before proposing or implementing modifications.
 - Do not invent hardware capabilities or assume unverified functionality.
 

@@ -10,7 +10,7 @@
 - Prefer equations and truth tables; don't repeat disproved diagnoses.
 
 ## PCB / project
-Z80-compatible computer; 2-layer KiCad 10 PCB fabricated/populated. Freerouting 2.2.4 fixed SES issue from 2.2.3. DRC before fabrication: zero violations/unconnected. Focus on tests and firmware.
+Z80-compatible computer; 2-layer KiCad 10 PCB fabricated/populated. Freerouting 2.2.4 fixed SES issue from 2.2.3. DRC before the original fabrication: zero violations/unconnected. The operator confirms the current KiCad schematics are fully updated (2026-12-23). The existing PCB layout and manufacturing outputs are from the earlier revision. Synchronizing the PCB, verifying it and fabricating the next revision are pending.
 
 ## CPU
 Z80-compatible DIP-40 processor purchased from AliExpress and sold as an original 8 MHz part. The earlier SGS/ST Z8400AB1 identification is historical. Authenticity and exact manufacturer/speed grade remain unverified. The installed 8 MHz CPU crystal and successful operation at that frequency were confirmed by the operator on 2026-12-23. The schematic specifies 8 MHz, while the PCB/BOM retain the historical 4 MHz value.
