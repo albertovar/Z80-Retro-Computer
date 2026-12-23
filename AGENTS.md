@@ -49,6 +49,7 @@
 - Inspect the working tree before making changes.
 - Never overwrite unrelated user modifications.
 - Summarize modified files and explain the changes.
+- The operator prefers incremental board validation with exact commands and expected results. Keep test programs and test binaries local when publishing.
 - Do not commit or push without explicit permission.
 
 ## Project Documentation and Context
@@ -72,6 +73,7 @@ Before working on the project, consult the relevant documentation.
 
 ### Firmware
 - `firmware/monitor/README.md`: monitor build and programming workflow.
+- `firmware/cpm/README.md`: CP/M system layout, build, load and confirmed behavior.
 - `firmware/tests/README.md`: hardware and firmware test status.
 - `firmware/utils/`: Python utilities for ROM image generation and UART binary transfer.
 
