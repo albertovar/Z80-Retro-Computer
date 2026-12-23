@@ -4,10 +4,10 @@
 Reset, ROM fetch, execution and HALT; ROM/RAM selection; LCD, UART, switches and LEDs have been tested.
 
 ## Startup labels
-TITLE_TEXT: “-Z80 mainboard-”
+TITLE_TEXT: “-Z80  mainboard-”
 MONITOR_PREFIX: “Monitor  ”
 START_TEXT: CR/LF + “Z80 mainboard - AlberTovar@gmail.com - 2026” + CR/LF
-VERSION_TEXT: “v.1.004” (single definition reused).
+VERSION_TEXT: “1.01.01” (single definition reused).
 
 ## Confirmed RAM-only boot transition (2026-11-15)
 
@@ -21,15 +21,19 @@ VERSION_TEXT: “v.1.004” (single definition reused).
 6. The next instruction is fetched from its copied low-SRAM counterpart, initializes SP to 0FFFh, and tests 1000h–FFFFh.
 7. On success, the monitor accepts user programs in 1000h–FFFFh.
 
-LCD initialization, the banner, UART initialization, CRC code/reporting, and LCD delays remain ROM-only. The basic `help`, `dump`, `load`, `loadbin`, and `go` command paths in RAM-only mode are confirmed; boundary cases remain pending validation.
+LCD initialization, the banner, UART initialization, CRC code/reporting, and LCD delays remain ROM-only. The basic `help`, `dump`, `load`, `loadbin`, and `go` command paths in RAM-only mode are confirmed; the command validation suite passed on 2026-12-23.
 
 ## PPI initialization in the current ROM
 
-Before initializing the LCD, startup writes 9Bh to PPI control port 0Bh. This selects Mode 0 inputs for A, B and both halves of C, disabling the output drivers while the input bus holders remain active. Initialization runs in ROM. The fixed-address resident ranges and transition address are preserved. The standalone PPI tests passed on hardware. The integrated startup build is pending a board check.
+Before initializing the LCD, startup writes 9Bh to PPI control port 0Bh. This selects Mode 0 inputs for A, B and both halves of C, disabling the output drivers while the input bus holders remain active. Initialization runs in ROM. The fixed-address resident ranges and transition address are preserved. The standalone PPI tests passed on hardware. The integrated ROM boot is CONFIRMED (2026-12-23), version 1.01.00, CRC 0982h, both RAM tests and the prompt.
+
+## Version 1.01.01 — CONFIRMED (2026-12-23)
+
+The `go` range check extends the last resident copy to 07ABh. Its start at 0596h and the transition at 0154h retain their addresses. Boot with CRC 3937h and the go boundary tests passed on the board.
 
 ## Transition constraints
 - ROM reads low logical addresses.
 - SRAM chip select in standard mode is for logical upper half.
 - The U9 gate wiring implements `A15_SRAM = A15_Z80 AND Q0`, where Q0 is the physical ROM-control latch output. The successful transition confirms the expected board behavior.
 - The copied continuation must remain at the same low address as the ROM-side OUT successor; the firmware uses this in-place trampoline.
-- Validate command boundary behavior before treating the full monitor command set as confirmed.
+- The command validation suite passed on 2026-12-23.

@@ -29,8 +29,8 @@ Reset, ROM fetch, execution, HALT, ROM/RAM select, ROM reads confirmed. 74HC138 
 - RAMONLY: SRAM 0000h–FFFFh.
 - 7FFFh is ROM in standard mode; set SP in RAM (e.g. FFFFh) before CALL/RET.
 - The old monitor used F000h–FFFFh for buffer/vars/stack, a software reservation only.
-- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAMONLY map with the monitor, variables, command buffer and private stack in 0000h–0FFFh, and user RAM in 1000h–FFFFh. The copied resident image ends below 0800h; the command buffer begins at 0800h and the stack begins at 0FFFh. The board reached `RAM-only OK` and `Z80>`; `help`, `dump`, `load`, `loadbin`, and `go` are confirmed in their basic paths, while boundaries remain PENDING.
-- **CONFIRMED fixed-address resident copy:** 012Fh–047Ch (monitor code), 04CBh–04FBh (UART/hex routines), and 0595h–0787h (resident text including `CRLF_TEXT`) are copied through their 8000h aliases. These ranges retain their low addresses after the switch. The zero-filled 0000h–012Eh interval is intentional ROM-only startup space.
+- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAMONLY map with the monitor, variables, command buffer and private stack in 0000h–0FFFh, and user RAM in 1000h–FFFFh. The copied resident image ends below 0800h; the command buffer begins at 0800h and the stack begins at 0FFFh. The board reached `RAM-only OK` and `Z80>`; `help`, `dump`, `load`, `loadbin`, and `go` are confirmed in their basic paths, and the command validation suite passed on 2026-12-23.
+- **CONFIRMED fixed-address resident copy:** 012Fh–047Ch (monitor code), 04CBh–04FBh (UART/hex routines), and 0596h–0788h (resident text including `CRLF_TEXT`) are copied through their 8000h aliases. These ranges retain their low addresses after the switch. The zero-filled 0000h–012Eh interval is intentional ROM-only startup space.
 
 ## Memory decoder (confirmed)
 Inputs A15, effective ROMENABLE, MREQ. ROM_CS/RAM_CS active-low.
@@ -59,7 +59,7 @@ Independent of 82C55. D0–D7 Z80 bus; RS directly Q1 pin5; E from Y3 through in
 Switches via 74HC244 at 28h–2Fh/Y5. /OE = SWITCH_CS OR RD via 74HC32; enabled when both active-low signals are low. RD was once floating and corrected. Validated test: IN A,(28h); OUT (20h),A; HALT. LEDs port20h–27h via 74HC273. Both validated.
 
 ## PPI
-82C55 range 08h–0Fh; reset active-high. **CONFIRMED (2026-12-06):** The static Mode 0 test lit all 24 LEDs with FFh on ports A, B and C. The LEDs went out during reset and lit again after startup. The bidirectional single-output sweep also passed. The Mode 0 input monitor displayed live A, B and C readings in hexadecimal. The main monitor ROM writes 9Bh to 0Bh at startup to disable the PPI output drivers while keeping the input bus holders active. The integrated ROM build awaits a board check.
+82C55 range 08h–0Fh; reset active-high. **CONFIRMED (2026-12-06):** The static Mode 0 test lit all 24 LEDs with FFh on ports A, B and C. The LEDs went out during reset and lit again after startup. The bidirectional single-output sweep also passed. The Mode 0 input monitor displayed live A, B and C readings in hexadecimal. The main monitor ROM writes 9Bh to 0Bh at startup to disable the PPI output drivers while keeping the input bus holders active. The integrated ROM boot is CONFIRMED (2026-12-23), version 1.01.00, CRC 0982h.
 
 ## EEPROM history
 T48/Minipro successfully wrote/read/verified 28C256. Historical manual write with 4.7k pull-downs, switches to VCC and /WE pulse had symptom 1→FF. Only revisit if recurring; check CE/OE/WE, stable address/data, polarity, actual levels and pull-downs, not delay alone.
@@ -68,7 +68,7 @@ T48/Minipro successfully wrote/read/verified 28C256. Historical manual write wit
 KiCad 10.0.4 macOS. Freerouting 2.2.4 fixed SES parsing issue. Ground zone: copper layer/net GND, refill B. F.Mask/B.Mask are solder-mask openings, not copper, include in Gerbers. Check layer, clearance, thermal, net and refill if GND connection appears missing. Avoid inventing duplicate-track menu names.
 
 ## Startup text/version
-TITLE_TEXT “-Z80 mainboard-”; MONITOR_PREFIX “Monitor  ”; START_TEXT includes CR/LF and “Z80 mainboard - AlberTovar@gmail.com - 2026”; VERSION_TEXT “v.1.004”. Version label is defined once.
+TITLE_TEXT “-Z80  mainboard-”; MONITOR_PREFIX “Monitor  ”; START_TEXT includes CR/LF and “Z80 mainboard - AlberTovar@gmail.com - 2026”; VERSION_TEXT “1.01.01”. Version label is defined once.
 
 ## ROM/resident split (confirmed boot transition, 2026-11-15)
 ROM stage: PPI inputs; LCD/banner; UART init; CRC; serial CRC report; lower-SRAM test; copy of the selected resident ranges; in-place ROM-disable transition. CRC failure stays in a ROM-side HALT state.
@@ -80,6 +80,9 @@ CRC-16/CCITT-FALSE: init FFFFh, polynomial 1021h, MSB first, over 0000h–7FFDh;
 ## SRAM A15 / critical transition (confirmed boot transition, 2026-11-15)
 The current Memory schematic shows U9 gating Z80 A15 with the physical Q0 latch output (`ROM_ENABLE`) before SRAM A15. The firmware copies low-ROM resident ranges to their 8000h aliases while Q0 is low, then writes 01h to Q0. The successor of that OUT is copied at the same low address, providing the first RAM-only fetch. SRAM CS still uses original Z80 A15. The successful `RAM-only OK` result and prompt confirm this sequence for the current boot path.
 
+## Command validation
+- **CONFIRMED command validation suite:** `load` and `loadbin` reject 0FFFh; `load`, `sendbin.py`/`loadbin FFFF 0001`, and `loadbin FFFE 0002` write correctly at the upper boundary; `loadbin FFFF 0002` and `loadbin FFFE 0003` reject crossings; and `dump ffff 0000` reports a syntax error. A 16 KiB binary transfer to 2000h–5FFFh completed on 2026-12-23, with all 16,384 bytes verified against the original file. The `go 1000` return path via C9h (RET) is CONFIRMED (2026-12-23). On 2026-12-23, interactive `load FFFF` with `A5 5A` rejected the second byte with `load range error` and retained A5h at FFFFh. Zero-length rejection is CONFIRMED (2026-12-23): `loadbin 1000 0000` returned `load range error` without `READY`.
+
 ## Open items
-- **Partially CONFIRMED boundaries:** `load` and `loadbin` reject 0FFFh; `load`, `sendbin.py`/`loadbin FFFF 0001`, and `loadbin FFFE 0002` write correctly at the upper boundary; `loadbin FFFF 0002` and `loadbin FFFE 0003` reject crossings; and `dump ffff 0000` reports a syntax error. Firmware rejects `loadbin` length 0000h before receiving data; this behavior remains pending hardware validation.
-- **PROPOSED after validation:** replace the fragmented fixed-address resident ranges with a separately built compact resident image starting at 0000h. Do not undertake this redesign before boundary cases are validated.
+- **CONFIRMED (2026-12-23):** Version 1.01.01 (CRC 3937h) restricts `go` to 1000h–FFFFh. The final copied range extends to 07ABh. Boot and go boundary tests passed. Version 1.01.01 is the current validated baseline.
+- **CONFIRMED (2026-12-23):** Native CP/M as an independent RAM-loaded program in `firmware/cpm/`. The current monitor is the general-purpose validated loader. CP/M takes ownership of low RAM after execution starts, and reset restores the monitor. The compact resident-image redesign is closed. The native page-zero test passed on 2026-12-23. CP/M 2.2 with a 16 KiB RAM disk passed emulator tests. Native cold boot and empty directory are confirmed on the physical board (2026-12-23). File creation, warm boot and deletion passed on the board. The seeded 60 KiB image passed board validation: DIR listed HELLO.COM and HELLO printed its expected message and returned to A>. The CP/M BIOS LCD version banner on line 2 is confirmed on the board. Persistent storage remains pending.

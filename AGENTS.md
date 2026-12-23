@@ -15,7 +15,7 @@
 - Standard memory mode:
   - ROM: 0000h–7FFFh.
   - SRAM: 8000h–FFFFh.
-- **CONFIRMED (2026-11-15):** RAM_ONLY mode, the ROM-to-RAM transition, the post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` monitor paths are working. Command boundary cases remain pending validation.
+- **CONFIRMED (2026-11-15):** RAM_ONLY mode, the ROM-to-RAM transition, the post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` monitor paths are working. The command validation suite passed on 2026-12-23.
 
 ## Firmware
 
@@ -25,7 +25,7 @@
 - Check memory addresses, register usage and stack placement carefully.
 - Do not overwrite reserved memory areas.
 - Preserve existing firmware behavior unless a change is requested.
-- The current resident monitor is copied as fixed-address ROM ranges through the `8000h` SRAM alias; do not compact or relocate it unless the user explicitly requests the proposed resident-image redesign.
+- The validated general-purpose monitor 1.01.01 uses fixed-address ROM ranges copied through the `8000h` SRAM alias. The compact resident-image redesign is closed. Develop CP/M separately under `firmware/cpm/` and start it via the existing `loadbin` and `go` commands.
 
 ## Documentation
 

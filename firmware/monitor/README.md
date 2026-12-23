@@ -1,10 +1,14 @@
 # Monitor Firmware
 
-The authoritative monitor source is [`monitor.asm`](monitor.asm). The ROM-to-RAM transition, post-transition RAM test, `Z80>` prompt, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). Boundary cases remain pending validation.
+The authoritative monitor source is [`monitor.asm`](monitor.asm). The ROM-to-RAM transition, post-transition RAM test, `Z80>` prompt, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). The command validation suite passed on 2026-12-23.
+
+## Version 1.01.01 — CONFIRMED (2026-12-23)
+
+The monitor restricts `go` to user RAM at 1000h–FFFFh. Addresses below 1000h return `go range error`. The existing syntax checks and the return via RET are preserved. The final copy range is 0596h–07ABh, with the transition at 0154h. ROM CRC is 3937h. Board tests confirmed boot, rejected execution in reserved memory, successful RET at both user endpoints and rejection of malformed arguments.
 
 ## PPI startup
 
-At reset, the ROM writes 9Bh to the 82C55A control register at 0Bh before LCD initialization. Ports A, B and both halves of C are Mode 0 inputs with their output drivers disabled and their input bus holders active. The startup helper runs from ROM. The standalone input and output tests passed on hardware, and the integrated startup build awaits a board check.
+At reset, the ROM writes 9Bh to the 82C55A control register at 0Bh before LCD initialization. Ports A, B and both halves of C are Mode 0 inputs with their output drivers disabled and their input bus holders active. The startup helper runs from ROM. The standalone input and output tests passed on hardware, and the integrated ROM boot passed on 2026-12-23 (version 1.01.00, CRC 0982h).
 
 ## Memory map
 
@@ -155,8 +159,19 @@ z80asm -o SWITCHES_monitor.bin SWITCHES_monitor.asm
 python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin
 ```
 
+## Python serial dependency
+
+The transfer utility uses PySerial. If `serial.Serial` is missing and both `serial` and `pyserial` are installed in the active environment, remove the unrelated `serial` package and reinstall PySerial.
+
+```sh
+python3 -m pip uninstall serial
+python3 -m pip install --force-reinstall --no-cache-dir pyserial==3.5
+python3 -c "import serial; print(serial.Serial)"
+```
+
+This resolved the import failure during the 16 KiB transfer test on 2026-12-23.
+
 ## Documentation gaps / pending verification
 
 - Record how to install `z80asm`, Python 3, `pyserial` and Minipro on the target Linux distribution.
 - Confirm the exact assembler package/version and options.
-- Validate transfers that end at `FFFFh`, invalid ranges, and the `1000h` and `FFFFh` boundaries of all monitor commands.

@@ -30,7 +30,7 @@ During standard-mode startup, the firmware uses the SRAM `8000h–FFFFh` alias. 
 |---|---:|---|---|
 | `0000h–FFFFh` | 64 KiB | SRAM | SRAM occupies the entire address space; ROM is not visible. |
 
-The RAM_ONLY firmware layout reserves `0000h–0FFFh` for the monitor, command buffer, variables and stack, and exposes `1000h–FFFFh` as user RAM. The ROM-to-RAM transition, post-transition RAM test, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). Command boundary cases remain pending validation.
+The RAM_ONLY firmware layout reserves `0000h–0FFFh` for the monitor, command buffer, variables and stack, and exposes `1000h–FFFFh` as user RAM. The ROM-to-RAM transition, post-transition RAM test, and the basic `help`, `dump`, `load`, `loadbin`, and `go` command paths are **CONFIRMED** on hardware (2026-11-15). The command validation suite passed on 2026-12-23.
 
 | Feature | Standard mode | RAMONLY mode |
 |---|---|---|
@@ -112,7 +112,7 @@ Example:
 python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin
 ```
 
-After the confirmed RAM-only transition, the utility accepts load addresses from `1000h` through `FFFFh` and prevents transfers from crossing `FFFFh`, preserving the resident monitor area below `1000h`. The basic `loadbin` protocol is confirmed; boundary cases remain pending validation.
+After the confirmed RAM-only transition, the utility accepts load addresses from `1000h` through `FFFFh` and prevents transfers from crossing `FFFFh`, preserving the resident monitor area below `1000h`. The basic `loadbin` protocol is confirmed; the command validation suite passed on 2026-12-23.
 
 Requirements: `z80asm`, Python 3, `pyserial` and `minipro` (with a T48 programmer for EEPROM programming).
 
@@ -135,3 +135,7 @@ Reset, ROM fetch, execution, HALT, ROM/RAM decoding, LCD, UART, switches and LED
 - [Changelog](CHANGELOG.md)
 
 **Status labels:** CONFIRMED = validated; PROPOSED = not implemented; PENDING = requires review or testing. Avoid unnecessary changes to the fabricated PCB.
+
+## CP/M development
+
+The validated general-purpose monitor loads standalone programs and operating systems into RAM through UART. CP/M is under development as a separate RAM-loaded system. See [CP/M bring-up](firmware/cpm/README.md).

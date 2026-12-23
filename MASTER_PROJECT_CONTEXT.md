@@ -37,8 +37,8 @@ Reset, ROM fetch, execution, HALT, ROM/RAM selection, ROM reads and 74HC138 outp
 - **RAMONLY mode:** SRAM at 0000h–FFFFh.
 - 7FFFh is ROM in standard mode. Set SP to valid RAM (e.g. FFFFh) before CALL/RET.
 - The previous monitor software reserved F000h–FFFFh for buffer, variables and stack; this was a firmware convention, not hardware protection.
-- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAM-resident monitor map at 0000h–0FFFh, with user RAM at 1000h–FFFFh. The copied image uses code/text below 0800h, a command buffer at 0800h–087Fh, variables through 0888h, and a private stack from 0FFFh downward. The board reported `ROM OK CRC:E711`, `RAM OK`, `RAM-only OK`, and the `Z80>` prompt. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; command boundary cases remain PENDING.
-- **CONFIRMED resident ranges:** source ROM ranges 012Fh–047Ch, 04CBh–04FBh, and 0595h–0787h are copied to their 8000h aliases before the mode switch. After the switch they appear at the same low SRAM addresses. The gaps, including 0000h–012Eh, are intentionally not copied because they are ROM-only startup code; do not treat their zero contents as a fault.
+- **CONFIRMED boot transition and basic commands (2026-11-15):** `monitor.asm` implements a RAM-resident monitor map at 0000h–0FFFh, with user RAM at 1000h–FFFFh. The copied image uses code/text below 0800h, a command buffer at 0800h–087Fh, variables through 0888h, and a private stack from 0FFFh downward. The board reported `ROM OK CRC:E711`, `RAM OK`, `RAM-only OK`, and the `Z80>` prompt. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; the command validation suite passed on 2026-12-23.
+- **CONFIRMED resident ranges:** source ROM ranges 012Fh–047Ch, 04CBh–04FBh, and 0596h–0788h are copied to their 8000h aliases before the mode switch. After the switch they appear at the same low SRAM addresses. The gaps, including 0000h–012Eh, are intentionally not copied because they are ROM-only startup code; do not treat their zero contents as a fault.
 
 ## Memory decoder — confirmed
 Inputs: A15, effective ROMENABLE, MREQ. ROM_CS and RAM_CS are active-low.
@@ -129,7 +129,7 @@ The decoder is considered correct for the intended architecture. Do not conflate
 - Reset is active-high.
 - **CONFIRMED (2026-12-06):** The static Mode 0 test lit all 24 outputs after writing FFh to ports A, B and C. Pressing reset extinguished all LEDs, and they lit again after startup.
 - **CONFIRMED (2026-12-06):** The standalone Mode 0 input monitor reads A, B and C and refreshes the LCD with their hexadecimal values. The bidirectional output sweep also passed.
-- ROM startup writes 9Bh to 0Bh to leave A, B and both halves of C as inputs with their output drivers disabled. The input bus holders remain active. Hardware validation of this integrated ROM build is pending.
+- ROM startup writes 9Bh to 0Bh to leave A, B and both halves of C as inputs with their output drivers disabled. The input bus holders remain active. The integrated ROM boot is CONFIRMED (2026-12-23), version 1.01.00, CRC 0982h.
 
 ## EEPROM programming history
 - T48/Minipro successfully wrote, read and verified the AT28C256.
@@ -146,10 +146,10 @@ The decoder is considered correct for the intended architecture. Do not conflate
 
 ## Monitor text and versioning
 Current ASM definitions:
-- TITLE_TEXT: `-Z80 mainboard-`
+- TITLE_TEXT: `-Z80  mainboard-`
 - MONITOR_PREFIX: `Monitor  `
 - START_TEXT contains CR/LF and `Z80 mainboard - AlberTovar@gmail.com - 2026`
-- VERSION_TEXT: `v.1.004`
+- VERSION_TEXT: `1.01.01`
 - Define the version string only once and reuse it.
 - Define the version string only once and reuse it. Increment only for a complete monitor program.
 
@@ -163,7 +163,7 @@ ROM startup:
 6. Perform the in-place ROM-to-RAM transition: the instruction after the control-latch OUT is fetched from copied low SRAM.
 7. On CRC failure, remain in a safe ROM-side error state.
 
-Fixed-address copying is intentional. The ROM sources are copied to `source + 8000h` while Q0 is low, so they reappear at their original low addresses after RAM-only mode is enabled. `RAM_MODE_ENTRY` executes at 0154h after the latch write. The copy includes `CRLF_TEXT` at 0595h because `dump` requires it for line endings.
+Fixed-address copying is intentional. The ROM sources are copied to `source + 8000h` while Q0 is low, so they reappear at their original low addresses after RAM-only mode is enabled. `RAM_MODE_ENTRY` executes at 0154h after the latch write. The copy includes `CRLF_TEXT` at 0596h because `dump` requires it for line endings.
 
 RAM-resident monitor:
 - Command interpreter and handlers (help/load/loadbin/dump/go as confirmed in the actual ASM).
@@ -171,7 +171,7 @@ RAM-resident monitor:
 - Variables, command buffer and private stack in 0000h–0FFFh.
 - Protect 0000h–0FFFh from user writes and permit user area 1000h–FFFFh according to command range semantics.
 - Exclude ROM-only PPI and LCD startup, the banner, CRC calculation/reporting and UART initialization.
-- `monitor.asm` implements this split. The transition, post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; validate command boundary cases before treating the complete command set as confirmed.
+- `monitor.asm` implements this split. The transition, post-transition RAM test, and basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; the command validation suite passed on 2026-12-23.
 
 ## CRC
 CRC-16/CCITT-FALSE:
@@ -187,22 +187,24 @@ CRC-16/CCITT-FALSE:
 - Q0 is reset low. During ROM startup/copy it forces physical SRAM A15 low, so writes at logical 8000h+ fill physical SRAM 0000h–7FFFh. Writing 01h to the control latch sets Q0 high; ROM is disabled by the decoder inversion and SRAM A15 then follows Z80 A15.
 - SRAM chip select continues to use original Z80 A15 through the existing decoder.
 - The firmware copies the successor of its control-latch OUT at the same low address in SRAM, then sets SP to 0FFFh without executing RET across the mapping change.
-- The observed successful transition and RAM-only test confirm this path sufficiently for the current boot implementation. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; command boundary cases still require validation.
+- The observed successful transition and RAM-only test confirm this path sufficiently for the current boot implementation. Basic `help`, `dump`, `load`, `loadbin`, and `go` paths are confirmed; the command validation suite passed on 2026-12-23.
 
+
+**CONFIRMED command validation suite (2026-12-23):** The lower boundary is confirmed: `load 0fff` and `loadbin 0fff 0001` reject. The upper endpoints are confirmed: `load ffff`, `sendbin.py` with `loadbin FFFF 0001`, and `loadbin FFFE 0002` all store bytes correctly. Crossing rejection is confirmed by `loadbin FFFF 0002` and `loadbin FFFE 0003`; `dump ffff 0000` correctly reports a syntax error. A 16 KiB binary transfer to 2000h–5FFFh completed on 2026-12-23, with all 16,384 bytes verified against the original file. The `go 1000` return path via C9h (RET) is CONFIRMED (2026-12-23). On 2026-12-23, interactive `load FFFF` with `A5 5A` rejected the second byte with `load range error` and retained A5h at FFFFh. Zero-length rejection is CONFIRMED (2026-12-23): `loadbin 1000 0000` returned `load range error` without `READY`.
 
 ## TODO / pending work
-1. **Validate the updated main monitor ROM on the board.** Standalone 82C55A Mode 0 input and output tests passed. Verify the integrated startup build.
-2. **Validate zero-length `loadbin` rejection.** The lower boundary is confirmed: `load 0fff` and `loadbin 0fff 0001` reject. The upper endpoints are confirmed: `load ffff`, `sendbin.py` with `loadbin FFFF 0001`, and `loadbin FFFE 0002` all store bytes correctly. Crossing rejection is confirmed by `loadbin FFFF 0002` and `loadbin FFFE 0003`; `dump ffff 0000` correctly reports a syntax error. Firmware now rejects length 0000h before `READY`; validate that behavior and the remaining command boundaries.
-3. **Adapt a CP/M clone to this Z80 Retro Computer.** Select a suitable clone/version and determine the required memory layout, BIOS/BDOS/CCP integration, UART console support, and boot path using the confirmed memory-switching design.
-4. **PROPOSED: compact resident-image redesign.** Only after the existing command set is fully validated, build a dedicated RAM monitor image with a deliberate entry at 0000h. Keep the current fixed-address selective-copy design as the validated baseline; do not copy the complete ROM merely to fill current low-address gaps.
+**CONFIRMED — CP/M as a separate RAM-loaded operating system (2026-12-23).** The validated general-purpose monitor 1.01.01 is the system loader. CP/M will be loaded through UART and started with the existing go command. CP/M owns the low RAM once started, and hardware reset restores the monitor. Develop CP/M in `firmware/cpm/`. The initial page-zero and transient entry test passed on 2026-12-23. The native CP/M 2.2 build with a custom WD8250 BIOS and 16 KiB RAM disk passed emulator tests. Native cold boot and the empty RAM disk directory are CONFIRMED on the physical board (2026-12-23). File creation, warm boot and deletion are also CONFIRMED on the board. The 60 KiB image with a preloaded HELLO.COM passed board validation. DIR listed the file, HELLO printed its expected message and returned to A>. Native CP/M 2.2 with the RAM disk is CONFIRMED. The CP/M BIOS also displays CP/M 2.2 on the second LCD line while preserving RAM_ONLY mode, confirmed on the board. Load `firmware/cpm/cpm22.bin` at 1000h and start with `go 1000`.
+1. **Persistent storage:** select and implement a storage backend after the initial native CP/M bring-up.
+
+The proposed compact resident-image redesign is closed by the project owner's decision on 2026-12-23. Keep the existing general-purpose monitor as the validated baseline.
 
 ## Open items / uncertainties
-- Validate zero-length `loadbin` rejection and the remaining RAM-resident command boundaries.
+- **CONFIRMED (2026-12-23):** Version 1.01.01 (CRC 3937h) restricts `go` to 1000h–FFFFh. Targets below 1000h return `go range error`. The final copied range extends to 07ABh to include the new handler. Existing resident addresses and the 0154h continuation are preserved. Boot and go boundary tests passed. Version 1.01.01 is the current validated baseline, following the full command suite on version 1.01.00 (CRC 0982h).
 
 ## Firmware utility scripts
 - Utilities live in `firmware/utils/`: `make_rom.py` and `sendbin.py`.
 - `make_rom.py` takes the assembled binary (e.g. `monitor.bin`), pads it with `00h` through 7FFDh, computes CRC-16/CCITT-FALSE over 0000h–7FFDh, stores the CRC MSB-first at 7FFEh–7FFFh, and writes a 32 KiB output image (e.g. `monitor_CRC.bin`). The monitor uses this CRC to check ROM integrity. **Program the generated `*_CRC.bin` image into the ROM**, not the original assembler output. Example: `python3 make_rom.py monitor.bin monitor_CRC.bin`.
 - `sendbin.py` transfers a binary to the monitor over UART (115200 baud) using the monitor's `loadbin` command and waits for READY and `loadbin complete`.
 - Example for the RAM-resident monitor: `python3 firmware/utils/sendbin.py /dev/ttyUSB0 1000 SWITCHES_monitor.bin`. The address argument is parsed as hexadecimal.
-- After the confirmed RAM-only transition, `sendbin.py` permits 1000h–FFFFh and prevents a transfer from crossing FFFFh, preserving the resident monitor area. The basic `loadbin` receive protocol is confirmed; boundary validation remains pending.
+- After the confirmed RAM-only transition, `sendbin.py` permits 1000h–FFFFh and prevents a transfer from crossing FFFFh, preserving the resident monitor area. The basic `loadbin` receive protocol is confirmed; boundary and transfer tests passed on 2026-12-23.
 - Requires Python 3 and `pyserial`.

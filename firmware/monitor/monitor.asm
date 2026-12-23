@@ -565,7 +565,7 @@ CMD_HELP:
 ; ==========================================
 ; COMMAND: go AAAA
 ;
-; Execute from the specified address.
+; Execute from the specified user address (1000h-FFFFh).
 ; Example: go 8000
 ; ==========================================
 
@@ -579,14 +579,10 @@ CMD_GO:
         OR A
         JP NZ,CMD_BAD_ARGS
 
-        ; DE contains the target address.
-        ; Place a return address on the stack so that
-        ; the loaded program can return with RET.
-
-        LD HL,GO_RETURN
-        PUSH HL
-        EX DE,HL
-        JP (HL)
+        ; Check the high byte of the target address in DE.
+        LD A,D
+        CP 010h
+        JP GO_DISPATCH
 
 ; The loaded program returns here by executing RET.
 ; It does not reinitialize the system or clear RAM.
@@ -1504,7 +1500,7 @@ MONITOR_PREFIX:
 
 ; Version
 VERSION_TEXT:
-        DB "1.01.00",00h
+        DB "1.01.01",00h
 
 ; ==========================================
 ; SERIAL TEXT
@@ -1543,7 +1539,7 @@ HELP_TEXT:
         DB "  load AAAA         - Load hex bytes into RAM at AAAA (interactive)",0Dh,0Ah
         DB "  loadbin AAAA NNNN - Receive NNNN binary bytes",0Dh,0Ah
         DB "  dump AAAA BBBB    - Dump memory range from AAAA to BBBB",0Dh,0Ah
-        DB "  go AAAA           - Execute at address AAAA",0Dh,0Ah,00h
+        DB "  go AAAA           - Execute at 1000h-FFFFh ",0Dh,0Ah,00h
 
 SYNTAX_ERROR_TEXT:
         DB "syntax error",0Dh,0Ah,00h
@@ -1592,6 +1588,24 @@ RAM_ONLY_OK_TEXT:
 
 RAM_ONLY_ERROR_TEXT:
         DB "RAM-only ERROR",0Dh,0Ah,00h
+
+; Extend the final copied range without shifting existing resident labels.
+GO_DISPATCH:
+        JP C,GO_RANGE_ERROR
+
+        ; Place a return address on the stack for user programs using RET.
+        LD HL,GO_RETURN
+        PUSH HL
+        EX DE,HL
+        JP (HL)
+
+GO_RANGE_ERROR:
+        LD HL,GO_RANGE_TEXT
+        CALL SERIAL_PRINT
+        JP MONITOR_LOOP
+
+GO_RANGE_TEXT:
+        DB "go range error",0Dh,0Ah,00h
 
 RESIDENT_TEXT_END:
 
